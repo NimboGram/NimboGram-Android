@@ -1,12 +1,12 @@
 # NimboGram for Android
 
-[Русский](#русский) | [English](#english) | [Telegram: @nimbogram](https://t.me/nimbogram)
+[Русский](#русский) | [English](#english) | [Скачать / Download](https://github.com/NimboGram/NimboGram-Android/releases/latest) | [Telegram: @nimbogram](https://t.me/nimbogram)
 
 ## Русский
 
 NimboGram: неофициальный клиент Telegram на основе открытого кода. К компании Telegram он не относится. Это тестовая версия, возможны ошибки.
 
-**Канал со сборками и новостями: [@nimbogram](https://t.me/nimbogram)**
+**Скачать: [GitHub Releases](https://github.com/NimboGram/NimboGram-Android/releases/latest) или канал со сборками и новостями [@nimbogram](https://t.me/nimbogram)**
 
 ### Функции
 
@@ -31,7 +31,7 @@ NimboGram: неофициальный клиент Telegram на основе о
 
 ### Как установить
 
-Скачай последний APK из канала и установи его. Android попросит разрешить установку из этого источника.
+Скачай последний APK из [Releases](https://github.com/NimboGram/NimboGram-Android/releases/latest) или из канала и установи его. Android попросит разрешить установку из этого источника.
 
 ### Как работает автообновление
 
@@ -45,7 +45,7 @@ NimboGram: неофициальный клиент Telegram на основе о
 
 NimboGram is an unofficial Telegram client based on open source code. It is not affiliated with Telegram. This is a test version, so expect bugs.
 
-**Channel with builds and news: [@nimbogram](https://t.me/nimbogram)**
+**Download: [GitHub Releases](https://github.com/NimboGram/NimboGram-Android/releases/latest) or the channel with builds and news [@nimbogram](https://t.me/nimbogram)**
 
 ### Features
 
@@ -70,7 +70,7 @@ The Plus subscription does not work yet, it is coming soon.
 
 ### How to install
 
-Download the latest APK from the channel and install it. Android will ask you to allow installs from that source.
+Download the latest APK from [Releases](https://github.com/NimboGram/NimboGram-Android/releases/latest) or from the channel and install it. Android will ask you to allow installs from that source.
 
 ### How automatic updates work
 
