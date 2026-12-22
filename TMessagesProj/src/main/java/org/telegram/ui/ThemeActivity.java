@@ -1132,24 +1132,20 @@ public class ThemeActivity extends BaseFragment implements NotificationCenter.No
                             listAdapter.notifyItemChanged(bubbleRadiusRow, new Object());
                         }
                         if (themesHorizontalListCell != null) {
-                            Theme.ThemeInfo themeInfo = Theme.getTheme("Blue");
+                            Theme.ThemeInfo themeInfo = Theme.getTheme("NimboDawn");
                             Theme.ThemeInfo currentTheme = Theme.getCurrentTheme();
-                            Theme.ThemeAccent accent = themeInfo.themeAccentsMap.get(Theme.DEFALT_THEME_ACCENT_ID);
+                            Theme.ThemeAccent accent = themeInfo.themeAccentsMap.get(0);
                             if (accent != null) {
-                                Theme.OverrideWallpaperInfo info = new Theme.OverrideWallpaperInfo();
-                                info.slug = Theme.DEFAULT_BACKGROUND_SLUG;
-                                info.fileName = "Blue_99_wp.jpg";
-                                info.originalFileName = "Blue_99_wp.jpg";
-                                accent.overrideWallpaper = info;
-                                themeInfo.setOverrideWallpaper(info);
+                                accent.overrideWallpaper = null;
+                                themeInfo.setOverrideWallpaper(null);
                             }
                             if (themeInfo != currentTheme) {
-                                themeInfo.setCurrentAccentId(Theme.DEFALT_THEME_ACCENT_ID);
+                                themeInfo.setCurrentAccentId(0);
                                 Theme.saveThemeAccents(themeInfo, true, false, true, false);
                                 themesHorizontalListCell.selectTheme(themeInfo);
                                 themesHorizontalListCell.smoothScrollToPosition(0);
-                            } else if (themeInfo.currentAccentId != Theme.DEFALT_THEME_ACCENT_ID) {
-                                Theme.switchThemeWithReveal(currentTheme, currentType == THEME_TYPE_NIGHT, Theme.DEFALT_THEME_ACCENT_ID, null);
+                            } else if (themeInfo.currentAccentId != 0) {
+                                Theme.switchThemeWithReveal(currentTheme, currentType == THEME_TYPE_NIGHT, 0, null);
                                 listAdapter.notifyItemChanged(themeAccentListRow);
                             } else {
                                 Theme.reloadWallpaper(true);
@@ -1165,20 +1161,20 @@ public class ThemeActivity extends BaseFragment implements NotificationCenter.No
                     }
                 } else if (id == day_night_switch) {
                     SharedPreferences preferences = ApplicationLoader.applicationContext.getSharedPreferences("themeconfig", Activity.MODE_PRIVATE);
-                    String dayThemeName = preferences.getString("lastDayTheme", "Blue");
+                    String dayThemeName = preferences.getString("lastDayTheme", "NimboDawn");
                     if (Theme.getTheme(dayThemeName) == null || Theme.getTheme(dayThemeName).isDark()) {
-                        dayThemeName = "Blue";
+                        dayThemeName = "NimboDawn";
                     }
-                    String nightThemeName = preferences.getString("lastDarkTheme", "Dark Blue");
+                    String nightThemeName = preferences.getString("lastDarkTheme", "NimboNight");
                     if (Theme.getTheme(nightThemeName) == null || !Theme.getTheme(nightThemeName).isDark()) {
-                        nightThemeName = "Dark Blue";
+                        nightThemeName = "NimboNight";
                     }
                     Theme.ThemeInfo themeInfo = Theme.getActiveTheme();
                     if (dayThemeName.equals(nightThemeName)) {
-                        if (themeInfo.isDark() || dayThemeName.equals("Dark Blue") || dayThemeName.equals("Night")) {
-                            dayThemeName = "Blue";
+                        if (themeInfo.isDark() || dayThemeName.equals("Dark Blue") || dayThemeName.equals("Night") || dayThemeName.equals("NimboNight")) {
+                            dayThemeName = "NimboDawn";
                         } else {
-                            nightThemeName = "Dark Blue";
+                            nightThemeName = "NimboNight";
                         }
                     }
 

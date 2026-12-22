@@ -175,11 +175,11 @@ public class EmojiThemes {
         String lastDayCustomTheme = preferences.getString("lastDayCustomTheme", null);
         int dayAccentId = preferences.getInt("lastDayCustomThemeAccentId", -1);
         if (lastDayCustomTheme == null || Theme.getTheme(lastDayCustomTheme) == null) {
-            lastDayCustomTheme = preferences.getString("lastDayTheme", "Blue");
+            lastDayCustomTheme = preferences.getString("lastDayTheme", "NimboDawn");
             Theme.ThemeInfo themeInfo = Theme.getTheme(lastDayCustomTheme);
             if (themeInfo == null) {
-                lastDayCustomTheme = "Blue";
-                dayAccentId = 99;
+                lastDayCustomTheme = "NimboDawn";
+                dayAccentId = 0;
             } else {
                 dayAccentId = themeInfo.currentAccentId;
             }
@@ -191,17 +191,17 @@ public class EmojiThemes {
         }
 
         if (dayAccentId == -1) {
-            lastDayCustomTheme = "Blue";
-            dayAccentId = 99;
+            lastDayCustomTheme = "NimboDawn";
+            dayAccentId = 0;
         }
 
         String lastDarkCustomTheme = preferences.getString("lastDarkCustomTheme", null);
         int darkAccentId = preferences.getInt("lastDarkCustomThemeAccentId", -1);
         if (lastDarkCustomTheme == null || Theme.getTheme(lastDarkCustomTheme) == null) {
-            lastDarkCustomTheme = preferences.getString("lastDarkTheme", "Dark Blue");
+            lastDarkCustomTheme = preferences.getString("lastDarkTheme", "NimboNight");
             Theme.ThemeInfo themeInfo = Theme.getTheme(lastDarkCustomTheme);
             if (themeInfo == null) {
-                lastDarkCustomTheme = "Dark Blue";
+                lastDarkCustomTheme = "NimboNight";
                 darkAccentId = 0;
             } else {
                 darkAccentId = themeInfo.currentAccentId;
@@ -214,7 +214,7 @@ public class EmojiThemes {
         }
 
         if (darkAccentId == -1) {
-            lastDarkCustomTheme = "Dark Blue";
+            lastDarkCustomTheme = "NimboNight";
             darkAccentId = 0;
         }
 
@@ -240,8 +240,8 @@ public class EmojiThemes {
         themeItem.chatTheme = TLRPC.ChatTheme.ofEmoticon(themeItem.emoji);
 
         ThemeItem blue = new ThemeItem();
-        blue.themeInfo = Theme.getTheme("Blue");
-        blue.accentId = 99;
+        blue.themeInfo = Theme.getTheme("NimboDawn");
+        blue.accentId = 0;
         themeItem.items.add(blue);
 
         ThemeItem day = new ThemeItem();
@@ -250,7 +250,7 @@ public class EmojiThemes {
         themeItem.items.add(day);
 
         ThemeItem night = new ThemeItem();
-        night.themeInfo = Theme.getTheme("Night");
+        night.themeInfo = Theme.getTheme("NimboNight");
         night.accentId = 0;
         themeItem.items.add(night);
 
@@ -268,8 +268,8 @@ public class EmojiThemes {
         themeItem.chatTheme = TLRPC.ChatTheme.ofEmoticon(themeItem.emoji);
 
         ThemeItem blue = new ThemeItem();
-        blue.themeInfo = Theme.getTheme("Blue");
-        blue.accentId = 99;
+        blue.themeInfo = Theme.getTheme("NimboDawn");
+        blue.accentId = 0;
         themeItem.items.add(blue);
 
         ThemeItem nightBlue = new ThemeItem();
@@ -656,11 +656,11 @@ public class EmojiThemes {
         if (isDark != themeInfo.isDark()) {
             SharedPreferences preferences = ApplicationLoader.applicationContext.getSharedPreferences("themeconfig", Activity.MODE_PRIVATE);
             String lastThemeName = isDark
-                    ? preferences.getString("lastDarkTheme", "Dark Blue")
-                    : preferences.getString("lastDayTheme", "Blue");
+                    ? preferences.getString("lastDarkTheme", "NimboNight")
+                    : preferences.getString("lastDayTheme", "NimboDawn");
             themeInfo = Theme.getTheme(lastThemeName);
             if (themeInfo == null) {
-                themeInfo = Theme.getTheme(isDark ? "Dark Blue" : "Blue");
+                themeInfo = Theme.getTheme(isDark ? "NimboNight" : "NimboDawn");
             }
         }
         return new Theme.ThemeInfo(themeInfo);
@@ -746,6 +746,9 @@ public class EmojiThemes {
             if (accent == null || accent.isDefault) {
                 return;
             }
+        }
+        if ((themeInfo.getKey().equals("NimboDawn") || themeInfo.getKey().equals("NimboNight")) && accentId == 0) {
+            return;
         }
         if (themeInfo.getKey().equals("Blue") && accentId == 99) {
             return;

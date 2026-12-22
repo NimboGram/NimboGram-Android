@@ -59,7 +59,12 @@ public final class DictationLanguages {
     /** A voice message's candidates: the server's languages for the chat only, never the keyboard's (it's someone's speech). */
     public static ArrayList<String> collectForFile(long dialogId) {
         final ArrayList<String> server = serverLanguages.get(dialogId);
-        return server != null ? new ArrayList<>(server) : new ArrayList<>();
+        // NimboGram: the server's list for a chat can be missing or lack the user's language — the keyboard's languages too
+        final ArrayList<String> out = server != null ? new ArrayList<>(server) : new ArrayList<>();
+        for (String lang : keyboard(org.telegram.messenger.ApplicationLoader.applicationContext)) {
+            if (!out.contains(lang)) out.add(lang);
+        }
+        return out;
     }
 
     public static ArrayList<String> collect(Context context, int currentAccount, long dialogId) {

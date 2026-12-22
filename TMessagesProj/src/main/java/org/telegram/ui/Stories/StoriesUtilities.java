@@ -33,6 +33,7 @@ import androidx.core.graphics.ColorUtils;
 import androidx.recyclerview.widget.RecyclerView;
 
 import org.telegram.messenger.AndroidUtilities;
+import org.telegram.utils.settings.SharedSettings;
 import org.telegram.messenger.ChatObject;
 import org.telegram.messenger.DialogObject;
 import org.telegram.messenger.FileLoader;
@@ -134,6 +135,10 @@ public class StoriesUtilities {
         boolean isForum = ChatObject.isForum(UserConfig.selectedAccount, dialogId) && !params.isDialogStoriesCell;
         if (params.drawHiddenStoriesAsSegments) {
             hasStories = storiesController.hasHiddenStories();
+        }
+        if (SharedSettings.nimboHideStories.get()) {
+            hasStories = false;
+            showProgress = false;
         }
 
         if (params.storyItem != null) {
@@ -557,7 +562,7 @@ public class StoriesUtilities {
     }
 
     public static int getPredictiveUnreadState(StoriesController storiesController, long dialogId) {
-        if (dialogId == 0) {
+        if (dialogId == 0 || SharedSettings.nimboHideStories.get()) {
             return STATE_EMPTY;
         }
         if (dialogId > 0) {
@@ -1306,6 +1311,8 @@ public class StoriesUtilities {
 
                 if (isAvatarClickable(dialogId, chat, user)) {
                     hasStories = true;
+                } else if (SharedSettings.nimboHideStories.get()) {
+                    hasStories = false;
                 } else if (drawHiddenStoriesAsSegments) {
                     hasStories = storiesController.hasHiddenStories();
                 } else {

@@ -23,6 +23,11 @@ import java.util.ArrayList;
 
 public class DialogObject {
 
+    /** The id in the form bots and other apps use: channels and supergroups start with -100. */
+    public static long nimboId(int account, long dialogId) {
+        return dialogId < 0 && ChatObject.isChannel(MessagesController.getInstance(account).getChat(-dialogId)) ? -1000000000000L + dialogId : dialogId;
+    }
+
     public static boolean isChannel(TLRPC.Dialog dialog) {
         return dialog != null && (dialog.flags & 1) != 0;
     }

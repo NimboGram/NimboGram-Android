@@ -172,20 +172,20 @@ public class DefaultThemesPreviewCell extends LinearLayout implements Theme.Colo
                     }
                     DialogsActivity.switchingTheme = true;
                     SharedPreferences preferences = ApplicationLoader.applicationContext.getSharedPreferences("themeconfig", Activity.MODE_PRIVATE);
-                    String dayThemeName = preferences.getString("lastDayTheme", "Blue");
+                    String dayThemeName = preferences.getString("lastDayTheme", "NimboDawn");
                     if (Theme.getTheme(dayThemeName) == null || Theme.getTheme(dayThemeName).isDark()) {
-                        dayThemeName = "Blue";
+                        dayThemeName = "NimboDawn";
                     }
-                    String nightThemeName = preferences.getString("lastDarkTheme", "Dark Blue");
+                    String nightThemeName = preferences.getString("lastDarkTheme", "NimboNight");
                     if (Theme.getTheme(nightThemeName) == null || !Theme.getTheme(nightThemeName).isDark()) {
-                        nightThemeName = "Dark Blue";
+                        nightThemeName = "NimboNight";
                     }
                     Theme.ThemeInfo themeInfo = Theme.getActiveTheme();
                     if (dayThemeName.equals(nightThemeName)) {
-                        if (themeInfo.isDark() || dayThemeName.equals("Dark Blue") || dayThemeName.equals("Night")) {
-                            dayThemeName = "Blue";
+                        if (themeInfo.isDark() || dayThemeName.equals("Dark Blue") || dayThemeName.equals("Night") || dayThemeName.equals("NimboNight")) {
+                            dayThemeName = "NimboDawn";
                         } else {
-                            nightThemeName = "Dark Blue";
+                            nightThemeName = "NimboNight";
                         }
                     }
 
@@ -309,11 +309,11 @@ public class DefaultThemesPreviewCell extends LinearLayout implements Theme.Colo
         if (currentType == ThemeActivity.THEME_TYPE_BASIC || currentType == TYPE_CUSTOM_LIST) {
             themeIndex = !Theme.isCurrentThemeDay() ? 2 : 0;
         } else {
-            if (Theme.getActiveTheme().getKey().equals("Blue")) {
+            if (Theme.getActiveTheme().getKey().equals("NimboDawn") || Theme.getActiveTheme().getKey().equals("Blue")) {
                 themeIndex = 0;
             } else if (Theme.getActiveTheme().getKey().equals("Day")) {
                 themeIndex = 1;
-            } else if (Theme.getActiveTheme().getKey().equals("Night")) {
+            } else if (Theme.getActiveTheme().getKey().equals("NimboNight") || Theme.getActiveTheme().getKey().equals("Night")) {
                 themeIndex = 2;
             } else if (Theme.getActiveTheme().getKey().equals("Dark Blue")) {
                 themeIndex = 3;

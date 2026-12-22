@@ -1,7 +1,90 @@
-## Telegram messenger for Android
+# NimboGram for Android
 
-[Telegram](https://telegram.org) is a messaging app with a focus on speed and security. It’s superfast, simple and free.
-This repo contains the official source code for [Telegram App for Android](https://play.google.com/store/apps/details?id=org.telegram.messenger).
+[Русский](#русский) | [English](#english) | [Telegram: @nimbogram](https://t.me/nimbogram)
+
+## Русский
+
+NimboGram: неофициальный клиент Telegram на основе открытого кода. К компании Telegram он не относится. Это тестовая версия, возможны ошибки.
+
+**Канал со сборками и новостями: [@nimbogram](https://t.me/nimbogram)**
+
+### Функции
+
+* **Нимб над аватаркой:** светится, когда человек в сети, по нему бежит свет, пока тебе печатают, и он вспыхивает на новом сообщении.
+* **Небо над чатами:** рассвет, день, закат и ночь по времени суток. В тёмной теме небо всегда звёздное.
+* **Свои цвета** нимба и неба, темы NimboGram. Обычный вид Telegram возвращается одной кнопкой.
+* **Режим призрака:** не отправляет прочтение сообщений и историй, «в сети» и «печатает». По умолчанию выключен.
+* **Удалённые сообщения и история правок** хранятся только на твоём устройстве.
+* **Вложения и даты прочтения** тоже можно сохранять, а базу выгрузить в файл и загрузить обратно.
+* **Фильтры сообщений** по словам и регулярным выражениям.
+* **Подробности о сообщении и профиле:** ID, даты, размер файла, дата-центр.
+* **Выбор нескольких чатов** сразу.
+* **Меньше лишнего:** можно скрыть предложения Premium и подарков, похожие каналы, истории и часть строк в настройках.
+* Работа в фоне: сообщения приходят, даже если приложение смахнули.
+* Просмотр чата по удержанию фото в списке.
+
+Всё включается в разделе «Настройки → NimboGram».
+
+### NimboGram Plus
+
+Подписка Plus пока не работает, она появится скоро. Её код закрыт: вместо него в репозитории заглушка, поэтому сборка из этих исходников идёт без Plus.
+
+### Как установить
+
+Скачай последний APK из канала и установи его. Android попросит разрешить установку из этого источника.
+
+### Как работает автообновление
+
+1. NimboGram сам проверяет канал при запуске и дальше раз в несколько часов.
+2. Когда выходит новая версия, справа сверху в списке чатов появляется кнопка «Обновить».
+3. Нажми её, дождись загрузки и подтверди установку.
+
+Вход в аккаунт и настройки сохраняются. Подписываться на канал для обновлений не обязательно, но новости выходят там: [@nimbogram](https://t.me/nimbogram).
+
+## English
+
+NimboGram is an unofficial Telegram client based on open source code. It is not affiliated with Telegram. This is a test version, so expect bugs.
+
+**Channel with builds and news: [@nimbogram](https://t.me/nimbogram)**
+
+### Features
+
+* **Halo over photos:** glows when a person is online, a light runs along it while they type, and it flashes on a new message.
+* **Sky over the chats:** dawn, day, sunset and night follow the time of day. In dark themes the sky is always starry.
+* **Your own colours** for the halo and the sky, and NimboGram themes. One button brings back the usual Telegram look.
+* **Ghost mode:** does not send read marks for messages and stories, “online” and “typing”. Off by default.
+* **Deleted messages and edit history** are kept only on your device.
+* **Attachments and read dates** can be kept too, and the database can be exported to a file and imported back.
+* **Message filters** by words and regular expressions.
+* **Message and profile details:** IDs, dates, file size, data center.
+* **Selecting several chats** at once.
+* **Fewer extras:** hide Premium and gift offers, similar channels, stories and some settings rows.
+* Background mode: messages arrive even after the app is swiped away.
+* Chat preview when you hold a photo in the list.
+
+Everything is in Settings → NimboGram.
+
+### NimboGram Plus
+
+The Plus subscription does not work yet, it is coming soon. Its code is closed: the repository has a placeholder instead, so a build from this source comes without Plus.
+
+### How to install
+
+Download the latest APK from the channel and install it. Android will ask you to allow installs from that source.
+
+### How automatic updates work
+
+1. NimboGram checks the channel at launch and then every few hours.
+2. When a new version is out, an “Update” button appears at the top right of the chat list.
+3. Tap it, wait for the download and confirm the installation.
+
+Your login and settings stay in place. You do not have to join the channel to get updates, but news is posted there: [@nimbogram](https://t.me/nimbogram).
+
+## License
+
+Based on [the original source](https://github.com/TelegramMessenger/Telegram-Android). GNU GPL v2, see [LICENSE](LICENSE).
+
+## For developers
 
 ## Creating your Telegram Application
 
@@ -19,6 +102,14 @@ There are several things we require from **all developers** for the moment.
 Telegram API manuals: https://core.telegram.org/api
 
 MTproto protocol manuals: https://core.telegram.org/mtproto
+
+### Building NimboGram
+
+1. [Get your own api_id](https://core.telegram.org/api/obtaining_api_id). Put `TELEGRAM_API_ID` and `TELEGRAM_API_HASH` in `../telegram-api.properties` next to the repository folder, or in environment variables.
+2. Build the `TMessagesProj_AppStandalone` module. It does not need Google Play.
+3. Without your own signing key the public test key from Telegram's repository is used. Do not publish such builds.
+
+The original guide follows. Where it differs, use the steps above.
 
 ### Compilation Guide
 

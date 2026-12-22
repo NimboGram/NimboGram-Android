@@ -628,13 +628,13 @@ public class ChatThemeBottomSheet extends BottomSheet implements NotificationCen
     /** the day or night theme the app switches to (the last used one) */
     private static Theme.ThemeInfo appThemeFor(boolean dark) {
         SharedPreferences preferences = ApplicationLoader.applicationContext.getSharedPreferences("themeconfig", Activity.MODE_PRIVATE);
-        String dayThemeName = preferences.getString("lastDayTheme", "Blue");
+        String dayThemeName = preferences.getString("lastDayTheme", "NimboDawn");
         if (Theme.getTheme(dayThemeName) == null || Theme.getTheme(dayThemeName).isDark()) {
-            dayThemeName = "Blue";
+            dayThemeName = "NimboDawn";
         }
-        String nightThemeName = preferences.getString("lastDarkTheme", "Dark Blue");
+        String nightThemeName = preferences.getString("lastDarkTheme", "NimboNight");
         if (Theme.getTheme(nightThemeName) == null || !Theme.getTheme(nightThemeName).isDark()) {
-            nightThemeName = "Dark Blue";
+            nightThemeName = "NimboNight";
         }
         return dark ? Theme.getTheme(nightThemeName) : Theme.getTheme(dayThemeName);
     }

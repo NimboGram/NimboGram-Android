@@ -681,7 +681,8 @@ public class TranscribeButton {
         long dialogId = DialogObject.getPeerDialogId(peer);
         int messageId = messageObject.messageOwner.id;
         if (open) {
-            if (messageObject.messageOwner.voiceTranscription != null && messageObject.messageOwner.voiceTranscriptionFinal && (!messageObject.messageOwner.voiceTranscriptionLocal || useLocal(messageObject))) {
+            if (messageObject.messageOwner.voiceTranscription != null && messageObject.messageOwner.voiceTranscriptionFinal && (!messageObject.messageOwner.voiceTranscriptionLocal || useLocal(messageObject))
+                && !(TextUtils.isEmpty(messageObject.messageOwner.voiceTranscription) && useLocal(messageObject))) { // NimboGram: an empty result is tried again on the device
                 TranscribeButton.openVideoTranscription(messageObject);
                 messageObject.messageOwner.voiceTranscriptionOpen = true;
                 MessagesStorage.getInstance(account).updateMessageVoiceTranscriptionOpen(dialogId, messageId, messageObject.messageOwner);

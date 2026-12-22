@@ -113,6 +113,7 @@ import org.telegram.ui.SecretMediaViewer;
 import org.telegram.ui.Stars.BotStarsController;
 import org.telegram.ui.Stars.StarsController;
 import org.telegram.ui.Stories.StoriesController;
+import org.telegram.utils.settings.SharedSettings;
 import org.telegram.ui.ThemeActivity;
 import org.telegram.ui.TopicsFragment;
 import org.telegram.ui.Wallet.GramWallet;
@@ -582,11 +583,14 @@ public class MessagesController extends BaseController implements NotificationCe
     public boolean starsPurchaseAvailable() {
         return !config.starsLocked.get();
     }
-    public boolean premiumFeaturesBlocked() {
+    public boolean premiumLockedByServer() {
         return config.premiumLocked.get() && !getUserConfig().isPremium();
     }
+    public boolean premiumFeaturesBlocked() {
+        return (config.premiumLocked.get() || SharedSettings.nimboHidePremium.get()) && !getUserConfig().isPremium();
+    }
     public boolean premiumPurchaseBlocked() {
-        return config.premiumLocked.get();
+        return config.premiumLocked.get() || SharedSettings.nimboHideGifts.get();
     }
 
 
@@ -791,7 +795,7 @@ public class MessagesController extends BaseController implements NotificationCe
 
 
     public ArrayList<TLRPC.TL_messages_stickerSet> filterPremiumStickers(ArrayList<TLRPC.TL_messages_stickerSet> stickerSets) {
-        if (!premiumFeaturesBlocked()) {
+        if (!premiumLockedByServer()) {
             return stickerSets;
         }
         for (int i = 0; i < stickerSets.size(); i++) {
@@ -807,7 +811,7 @@ public class MessagesController extends BaseController implements NotificationCe
     }
 
     public TLRPC.TL_messages_stickerSet filterPremiumStickers(TLRPC.TL_messages_stickerSet stickerSet) {
-        if (!premiumFeaturesBlocked() || stickerSet == null) {
+        if (!premiumLockedByServer() || stickerSet == null) {
             return stickerSet;
         }
         try {
@@ -8640,6 +8644,16 @@ public class MessagesController extends BaseController implements NotificationCe
         });
     }
 
+    /** The server shows us online after a sent message: in ghost mode tell it we are offline once more. */
+    public void nimboGoOffline() {
+        if (SharedSettings.nimboGhost(SharedSettings.nimboGhostOffline)) {
+            Utilities.stageQueue.postRunnable(() -> {
+                offlineSent = false;
+                statusSettingState = 0;
+            }, 1500);
+        }
+    }
+
     public void updateTimerProc() {
         long currentTime = System.currentTimeMillis();
 
@@ -8648,7 +8662,7 @@ public class MessagesController extends BaseController implements NotificationCe
         SimBindController.getInstance(currentAccount).onTimerTick();
 
         if (getUserConfig().isClientActivated()) {
-            if (!ignoreSetOnline && getConnectionsManager().getPauseTime() == 0 && ApplicationLoader.isScreenOn && !ApplicationLoader.mainInterfacePausedStageQueue) {
+            if (!SharedSettings.nimboGhost(SharedSettings.nimboGhostOnline) && !ignoreSetOnline && getConnectionsManager().getPauseTime() == 0 && ApplicationLoader.isScreenOn && !ApplicationLoader.mainInterfacePausedStageQueue) {
                 if (ApplicationLoader.mainInterfacePausedStageQueueTime != 0 && Math.abs(ApplicationLoader.mainInterfacePausedStageQueueTime - System.currentTimeMillis()) > 1000) {
                     if (statusSettingState != 1 && (lastStatusUpdateTime == 0 || Math.abs(System.currentTimeMillis() - lastStatusUpdateTime) >= 55000 || offlineSent)) {
                         statusSettingState = 1;
@@ -9519,7 +9533,7 @@ public class MessagesController extends BaseController implements NotificationCe
     }
 
     public boolean sendTyping(long dialogId, long threadMsgId, int action, String emojicon, int classGuid) {
-        if (action < 0 || action >= sendingTypings.length || dialogId == 0) {
+        if (action < 0 || action >= sendingTypings.length || dialogId == 0 || SharedSettings.nimboGhost(SharedSettings.nimboGhostTyping)) {
             return false;
         }
         final long selfId = UserConfig.getInstance(UserConfig.selectedAccount).getClientUserId();
@@ -10235,6 +10249,10 @@ public class MessagesController extends BaseController implements NotificationCe
             }
             if (mode == ChatActivity.MODE_SAVED) {
                 getSavedMessagesController().update(threadMessageId, messagesRes);
+            }
+            if (mode == 0 && threadMessageId == 0) {
+                NimboHistory.getInstance(currentAccount).addDeletedTo(messagesRes.messages, dialogId, load_type, max_id, last_message_id);
+                size = messagesRes.messages.size();
             }
         }
 
@@ -12576,6 +12594,10 @@ public class MessagesController extends BaseController implements NotificationCe
         if (messageObject.getId() < 0) {
             markMessageAsRead(messageObject.getDialogId(), messageObject.messageOwner.random_id, Integer.MIN_VALUE);
         } else {
+            final TLRPC.MessageMedia media = MessageObject.getMedia(messageObject);
+            if (SharedSettings.nimboGhost(SharedSettings.nimboGhostRead) && (media == null || media.ttl_seconds == 0)) {
+                return;
+            }
             if (messageObject.messageOwner.peer_id.channel_id != 0) {
                 TLRPC.TL_channels_readMessageContents req = new TLRPC.TL_channels_readMessageContents();
                 req.channel = getInputChannel(messageObject.messageOwner.peer_id.channel_id);
@@ -12724,7 +12746,33 @@ public class MessagesController extends BaseController implements NotificationCe
         }
     }
 
+    private boolean nimboReadingOnAction;
+
+    /** Ghost mode with "read on actions": a message or a reaction we send reads the chat it goes to. Main thread. */
+    public void nimboReadOnAction(long dialogId) {
+        if (!SharedSettings.nimboGhost(SharedSettings.nimboGhostRead) || !SharedSettings.nimboGhostReadOnAction.get() || DialogObject.isEncryptedDialog(dialogId)) {
+            return;
+        }
+        final TLRPC.Dialog dialog = dialogs_dict.get(dialogId);
+        if (dialog == null || dialog.top_message <= 0) {
+            return;
+        }
+        final ReadTask task = new ReadTask();
+        task.dialogId = dialogId;
+        task.maxId = dialog.top_message;
+        nimboReadingOnAction = true;
+        try {
+            completeReadTask(task);
+        } finally {
+            nimboReadingOnAction = false;
+        }
+    }
+
     private void completeReadTask(ReadTask task) {
+        // Secret chats are always reported: the sender's self-destruct timer depends on it. Nobody sees who read a channel.
+        if (!nimboReadingOnAction && SharedSettings.nimboGhost(SharedSettings.nimboGhostRead) && !DialogObject.isEncryptedDialog(task.dialogId) && !ChatObject.isChannelAndNotMegaGroup(getChat(-task.dialogId))) {
+            return;
+        }
         if (task.replyId != 0 && task.monoForumPeerId == 0) {
             TLRPC.TL_messages_readDiscussion req = new TLRPC.TL_messages_readDiscussion();
             req.msg_id = (int) task.replyId;
@@ -15778,7 +15826,24 @@ public class MessagesController extends BaseController implements NotificationCe
         });
     }
 
+    /** Deletion that came from the server: keeps what NimboGram is set to keep. */
     protected void deleteMessagesByPush(long dialogId, ArrayList<Integer> ids, long channelId) {
+        if (!SharedSettings.nimboKeepDeleted.get()) {
+            deleteMessagesNow(dialogId, ids, channelId);
+            return;
+        }
+        getMessagesStorage().getStorageQueue().postRunnable(() -> {
+            ArrayList<Integer> rest = NimboHistory.getInstance(currentAccount).keepDeleted(getMessagesStorage().getDatabase(), dialogId, ids);
+            if (!rest.isEmpty()) {
+                deleteMessagesNow(dialogId, rest, channelId);
+                LongSparseArray<ArrayList<Integer>> notifications = new LongSparseArray<>();
+                notifications.put(-channelId, rest);
+                getNotificationsController().removeDeletedMessagesFromNotifications(notifications, false);
+            }
+        });
+    }
+
+    void deleteMessagesNow(long dialogId, ArrayList<Integer> ids, long channelId) {
         getMessagesStorage().getStorageQueue().postRunnable(() -> {
             AndroidUtilities.runOnUIThread(() -> {
                 getNotificationCenter().postNotificationName(NotificationCenter.messagesDeleted, ids, channelId, false);
@@ -18072,6 +18137,12 @@ public class MessagesController extends BaseController implements NotificationCe
         }
 
 
+        LongSparseArray<ArrayList<Integer>> deletedMessagesToCheck = null;
+        if (deletedMessages != null && SharedSettings.nimboKeepDeleted.get()) {
+            deletedMessagesToCheck = deletedMessages;
+            deletedMessages = null;
+        }
+
         if (editingMessages != null) {
             for (int b = 0, size = editingMessages.size(); b < size; b++) {
                 TLRPC.TL_messages_messages messagesRes = new TLRPC.TL_messages_messages();
@@ -18176,6 +18247,11 @@ public class MessagesController extends BaseController implements NotificationCe
                         if (currentUser != null) {
                             currentUser.id = update.user_id;
                             currentUser.status = update.status;
+                        }
+                        if (update.status instanceof TLRPC.TL_userStatusOnline && SharedSettings.nimboLastOnline.get()) {
+                            // Someone who hides their last seen still sends "online" updates: remember the moment.
+                            ApplicationLoader.applicationContext.getSharedPreferences("nimbo_last_online", Context.MODE_PRIVATE).edit()
+                                .putInt(String.valueOf(update.user_id), getConnectionsManager().getCurrentTime()).apply();
                         }
                         TLRPC.User toDbUser = new TLRPC.TL_user();
                         toDbUser.id = update.user_id;
@@ -19472,6 +19548,7 @@ public class MessagesController extends BaseController implements NotificationCe
                 getMessagesStorage().updateDialogsWithReadMessages(markAsReadMessagesInbox, markAsReadMessagesOutbox, markContentAsReadMessages, stillUnreadMessagesCount, true);
             }
             getMessagesStorage().markMessagesAsRead(markAsReadMessagesInbox, markAsReadMessagesOutbox, markAsReadEncrypted, true);
+            NimboHistory.getInstance(currentAccount).saveReads(markAsReadMessagesOutbox);
         }
         if (topicsReadInbox != null) {
             for (MessagesStorage.TopicKey topicKey : topicsReadInbox.keySet()) {
@@ -19509,6 +19586,11 @@ public class MessagesController extends BaseController implements NotificationCe
                     ArrayList<Long> dialogIds = getMessagesStorage().markMessagesAsDeleted(key, arrayList, false, true, 0, 0);
                     getMessagesStorage().updateDialogsWithDeletedMessages(key, -key, arrayList, dialogIds);
                 });
+            }
+        }
+        if (deletedMessagesToCheck != null) {
+            for (int a = 0, size = deletedMessagesToCheck.size(); a < size; a++) {
+                deleteMessagesByPush(deletedMessagesToCheck.keyAt(a), deletedMessagesToCheck.valueAt(a), -deletedMessagesToCheck.keyAt(a));
             }
         }
         if (deletedQuickReplyMessages != null) {
@@ -19904,6 +19986,9 @@ public class MessagesController extends BaseController implements NotificationCe
     }
 
     public SponsoredMessagesInfo getSponsoredMessages(long dialogId) {
+        if (SharedSettings.nimboHideAds.get()) {
+            return null;
+        }
         SponsoredMessagesInfo info = sponsoredMessages.get(dialogId);
         if (info != null && (info.loading || Math.abs(SystemClock.elapsedRealtime() - info.loadTime) <= 5 * 60 * 1000)) {
             return info;
@@ -22038,6 +22123,9 @@ public class MessagesController extends BaseController implements NotificationCe
     }
 
     public boolean storiesEnabled() {
+        if (SharedSettings.nimboHideStories.get()) {
+            return false;
+        }
         switch (storiesPosting) {
             case "premium":
                 return getUserConfig().isPremium();
@@ -22144,6 +22232,9 @@ public class MessagesController extends BaseController implements NotificationCe
 
     private HashMap<Long, ChannelRecommendations> cachedChannelRecommendations;
     public ChannelRecommendations getCachedChannelRecommendations(long dialogId) {
+        if (SharedSettings.nimboHideSimilar.get()) {
+            return new ChannelRecommendations(); // null means "still loading"
+        }
         if (cachedChannelRecommendations == null) {
             return null;
         }
@@ -22151,6 +22242,9 @@ public class MessagesController extends BaseController implements NotificationCe
     }
 
     public ChannelRecommendations getChannelRecommendations(long dialogId) {
+        if (SharedSettings.nimboHideSimilar.get()) {
+            return new ChannelRecommendations();
+        }
         if (cachedChannelRecommendations == null) {
             cachedChannelRecommendations = new HashMap<>();
         }

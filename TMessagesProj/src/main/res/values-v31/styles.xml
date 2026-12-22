@@ -28,9 +28,15 @@
         <item name="android:navigationBarColor">#000000</item>
         <item name="android:textViewStyle">@style/MyTextViewStyle</item>
         <item name="android:forceDarkAllowed">false</item>
-        <item name="android:windowSplashScreenAnimatedIcon">@drawable/tg_splash_320</item>
+        <item name="android:windowSplashScreenAnimatedIcon">@drawable/nimbo_splash_day</item>
         <item name="android:windowSplashScreenAnimationDuration">@integer/splash_screen_duration</item>
         <item name="android:windowSplashScreenBackground">?android:windowBackground</item>
+    </style>
+
+    <!-- Shown instead of Theme.TMessages.Start while the night app icon is chosen, see LauncherIconController. -->
+    <style name="Theme.TMessages.Start.NimboNight" parent="Theme.TMessages.Start">
+        <item name="android:windowSplashScreenAnimatedIcon">@drawable/nimbo_splash_night</item>
+        <item name="android:windowSplashScreenBackground">#14101F</item>
     </style>
 
     <style name="Theme.TMessages" parent="Theme.AppCompat.Light">

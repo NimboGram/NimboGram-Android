@@ -31,6 +31,7 @@ import android.os.SystemClock;
 import android.telephony.TelephonyManager;
 import android.view.ViewGroup;
 
+import androidx.core.content.ContextCompat;
 import androidx.annotation.NonNull;
 
 import com.google.android.gms.common.ConnectionResult;
@@ -46,6 +47,7 @@ import org.telegram.ui.Components.ForegroundDetector;
 import org.telegram.ui.Components.ItemOptions;
 import org.telegram.ui.IUpdateLayout;
 import org.telegram.ui.LauncherIconController;
+import org.telegram.utils.settings.SharedSettings;
 
 import java.io.File;
 import java.util.Locale;
@@ -392,14 +394,22 @@ public class ApplicationLoader extends Application {
     public static void startPushService() {
         SharedPreferences preferences = MessagesController.getGlobalNotificationsSettings();
         boolean enabled;
-        if (preferences.contains("pushService")) {
+        if (SharedSettings.nimboBackground.get()) {
+            enabled = true;
+        } else if (preferences.contains("pushService")) {
             enabled = preferences.getBoolean("pushService", true);
         } else {
             enabled = MessagesController.getMainSettings(UserConfig.selectedAccount).getBoolean("keepAliveService", false);
         }
         if (enabled) {
             try {
-                applicationContext.startService(new Intent(applicationContext, NotificationsService.class));
+                final Intent intent = new Intent(applicationContext, NotificationsService.class);
+                try {
+                    // No deadline for the notification this way: a slow start does not crash the app.
+                    applicationContext.startService(intent);
+                } catch (IllegalStateException inBackground) {
+                    ContextCompat.startForegroundService(applicationContext, intent);
+                }
             } catch (Throwable ignore) {
 
             }

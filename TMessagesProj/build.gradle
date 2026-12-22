@@ -158,6 +158,9 @@ android {
     defaultConfig {
         minSdk 23
 
+        buildConfigField "int", "TELEGRAM_API_ID", telegramApi("TELEGRAM_API_ID", /\d+/)
+        buildConfigField "String", "TELEGRAM_API_HASH", "\"" + telegramApi("TELEGRAM_API_HASH", /[0-9a-f]{32}/) + "\""
+
         vectorDrawables.generatedDensities = ['mdpi', 'hdpi', 'xhdpi', 'xxhdpi']
 
         multiDexEnabled true
@@ -251,9 +254,27 @@ android {
         }
     }
 
+    // The private part of NimboGram Plus is kept outside of the repository.
+    def nimboPlus = rootProject.file('../../NimboPlus/client-code/android')
+    sourceSets.main.java.srcDir(nimboPlus.exists() ? nimboPlus : 'src/nimboplus/java')
+
     namespace 'org.telegram.messenger'
 }
 
+
+// The API keys live outside the repository so they are never committed.
+def telegramApi(String name, pattern) {
+    def props = new Properties()
+    def keys = rootProject.file('../telegram-api.properties')
+    if (keys.exists()) {
+        keys.withInputStream { props.load(it) }
+    }
+    def value = (props[name] ?: System.getenv(name) ?: "").trim()
+    if (!(value ==~ pattern)) {
+        throw new GradleException(name + " is missing or malformed: set it in " + keys + " or in the environment")
+    }
+    return value
+}
 
 def getProps(String propName) {
     def propsFile = rootProject.file('local.properties')

@@ -423,7 +423,7 @@ public final class DictationAsr {
     /** Premium picks (default off: the server transcribes); without Premium it's always on the device (Cloud-based is
      *  Premium's), so buying or losing Premium switches to the other's. */
     public static boolean isLocalTranscription(int account) {
-        if (!org.telegram.messenger.UserConfig.getInstance(account).isPremium()) return true;
+        if (!org.telegram.messenger.UserConfig.getInstance(account).isRealPremium()) return true; // Local Premium: the server won't transcribe
         return prefs().getBoolean("asr_local_premium", false);
     }
 

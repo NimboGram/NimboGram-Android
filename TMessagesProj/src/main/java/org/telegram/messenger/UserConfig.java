@@ -572,12 +572,18 @@ public class UserConfig extends BaseController {
         }
     }
 
+    /** Premium the server knows of (Local Premium aside): for what the server itself does, like transcription. */
+    public boolean isRealPremium() {
+        return currentUser != null && currentUser.premium;
+    }
+
     public boolean isPremium() {
         TLRPC.User user = currentUser;
         if (user == null) {
             return false;
         }
-        return user.premium;
+        // Local Premium: only this phone thinks so, the server still checks what it checks.
+        return user.premium || org.telegram.utils.settings.SharedSettings.nimboLocalPremium.get();
     }
 
     public Long getEmojiStatus() {

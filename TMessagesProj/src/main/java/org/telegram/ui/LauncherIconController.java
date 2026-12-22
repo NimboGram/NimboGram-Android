@@ -1,8 +1,10 @@
 package org.telegram.ui;
 
+import android.app.Activity;
 import android.content.ComponentName;
 import android.content.Context;
 import android.content.pm.PackageManager;
+import android.os.Build;
 
 import org.telegram.messenger.ApplicationLoader;
 import org.telegram.messenger.R;
@@ -33,13 +35,16 @@ public class LauncherIconController {
         }
     }
 
+    /** The launch screen shows the chosen icon. Android remembers it for the next cold starts. */
+    public static void updateSplash(Activity activity) {
+        if (Build.VERSION.SDK_INT >= 31 && activity != null) {
+            activity.getSplashScreen().setSplashScreenTheme(isEnabled(LauncherIcon.NOX) ? R.style.Theme_TMessages_Start_NimboNight : R.style.Theme_TMessages_Start);
+        }
+    }
+
     public enum LauncherIcon {
-        DEFAULT("DefaultIcon", R.drawable.icon_background_sa, R.mipmap.icon_foreground_sa, R.string.AppIconDefault),
-        VINTAGE("VintageIcon", R.drawable.icon_6_background_sa, R.mipmap.icon_6_foreground_sa, R.string.AppIconVintage),
-        AQUA("AquaIcon", R.drawable.icon_4_background_sa, R.mipmap.icon_foreground_sa, R.string.AppIconAqua),
-        PREMIUM("PremiumIcon", R.drawable.icon_3_background_sa, R.mipmap.icon_3_foreground_sa, R.string.AppIconPremium, true),
-        TURBO("TurboIcon", R.drawable.icon_5_background_sa, R.mipmap.icon_5_foreground_sa, R.string.AppIconTurbo, true),
-        NOX("NoxIcon", R.mipmap.icon_2_background_sa, R.mipmap.icon_foreground_sa, R.string.AppIconNox, true);
+        DEFAULT("DefaultIcon", R.drawable.nimbo_day_background, R.mipmap.nimbo_day_foreground, R.string.NimboIconDay),
+        NOX("NoxIcon", R.drawable.nimbo_night_background, R.mipmap.nimbo_night_foreground, R.string.NimboIconNight);
 
         public final String key;
         public final int background;

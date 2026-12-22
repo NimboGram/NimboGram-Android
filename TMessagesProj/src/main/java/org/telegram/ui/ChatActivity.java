@@ -9,6 +9,7 @@
 package org.telegram.ui;
 
 import org.telegram.utils.wallpaper.drawable.MotionBackgroundDrawable;
+import org.telegram.utils.settings.SharedSettings;
 import static org.telegram.messenger.AndroidUtilities.dp;
 import static org.telegram.messenger.AndroidUtilities.lerp;
 import static org.telegram.messenger.LocaleController.formatPluralStringComma;
@@ -184,6 +185,8 @@ import org.telegram.messenger.MessagePreviewParams;
 import org.telegram.messenger.MessageSuggestionParams;
 import org.telegram.messenger.MessagesController;
 import org.telegram.messenger.MessagesStorage;
+import org.telegram.messenger.NimboFilter;
+import org.telegram.messenger.NimboHistory;
 import org.telegram.messenger.NotificationCenter;
 import org.telegram.messenger.NotificationsController;
 import org.telegram.messenger.R;
@@ -1302,6 +1305,9 @@ public class ChatActivity extends BaseFragment implements
     public final static int OPTION_SEND_MONEY = 117;
     public final static int OPTION_STOP_LIVE_LOCATION = 118;
     public final static int OPTION_GIFT_ONCHAIN_OFFER_DECLINE = 119;
+    public final static int OPTION_NIMBO_EDITS = 1000;
+    public final static int OPTION_NIMBO_DETAILS = 1001;
+    private final static int VIEW_TYPE_NIMBO_HIDDEN = 100;
 
     private final static int[] allowedNotificationsDuringChatListAnimations = new int[]{
             NotificationCenter.messagesRead,
@@ -3020,6 +3026,7 @@ public class ChatActivity extends BaseFragment implements
             .add(NotificationCenter.quickRepliesDeleted)
             .add(NotificationCenter.quickRepliesUpdated)
             .add(NotificationCenter.factCheckLoaded)
+            .add(NotificationCenter.nimboHistoryUpdated)
             .add(NotificationCenter.messagesFeeUpdated)
             .add(NotificationCenter.starBalanceUpdated)
             .add(NotificationCenter.botForumTopicDidCreate)
@@ -17451,6 +17458,22 @@ public class ChatActivity extends BaseFragment implements
         invalidateChatListViewTopPadding();
         if (!firstLoading && !paused && !inPreviewMode && (chatMode == 0 || chatMode == MODE_SUGGESTIONS) && !getMessagesController().ignoreSetOnline) {
             int scheduledRead = 0;
+            if (!isThreadChat() && NimboFilter.isActive()) {
+                // Nobody will ever see a hidden message: read it together with everything before it.
+                for (int a = messages.size() - 1; a >= 0; a--) {
+                    final MessageObject message = messages.get(a);
+                    if (message.getId() <= maxPositiveUnreadId || message.isOut() || !message.isUnread()) {
+                        continue;
+                    }
+                    if (!isHiddenByFilter(message)) {
+                        break;
+                    }
+                    if (message.getId() > 0) {
+                        maxPositiveUnreadId = message.getId();
+                        maxUnreadDate = Math.max(maxUnreadDate, message.messageOwner.date);
+                    }
+                }
+            }
             if ((maxPositiveUnreadId != Integer.MIN_VALUE || maxNegativeUnreadId != Integer.MAX_VALUE)) {
                 int counterDecrement = 0;
                 for (int a = 0; a < messages.size(); a++) {
@@ -25859,6 +25882,8 @@ public class ChatActivity extends BaseFragment implements
             if (hashtagSearchEmptyView != null) {
                 hashtagSearchEmptyView.showProgress(false);
             }
+        } else if (id == NotificationCenter.nimboHistoryUpdated) {
+            updateVisibleRows(msg -> NimboHistory.getInstance(currentAccount).isDeleted(msg));
         } else if (id == NotificationCenter.factCheckLoaded) {
             updateVisibleRows(msg -> msg != null && msg.getFactCheck() != null);
         } else if (id == NotificationCenter.availableEffectsUpdate) {
@@ -29582,7 +29607,7 @@ public class ChatActivity extends BaseFragment implements
         final boolean barAnimated = animated || openAnimationEnded && bottomChannelButtonsLayout.isLaidOut();
         bottomChannelButtonsLayout.showButton(ChatActivityChannelButtonsLayout.BUTTON_SEARCH, showSearchButton && bottomChannelButtonsLayout.getVisibility() == View.VISIBLE, barAnimated);
         bottomChannelButtonsLayout.showButton(ChatActivityChannelButtonsLayout.BUTTON_DIRECT, showSuggestButton && bottomChannelButtonsLayout.getVisibility() == View.VISIBLE, barAnimated);
-        bottomChannelButtonsLayout.showButton(ChatActivityChannelButtonsLayout.BUTTON_GIFT, showGiftButton && bottomChannelButtonsLayout.getVisibility() == View.VISIBLE, barAnimated);
+        bottomChannelButtonsLayout.showButton(ChatActivityChannelButtonsLayout.BUTTON_GIFT, showGiftButton && !SharedSettings.nimboHideGifts.get() && bottomChannelButtonsLayout.getVisibility() == View.VISIBLE, barAnimated);
         bottomChannelButtonsLayout.showButton(ChatActivityChannelButtonsLayout.BUTTON_GIGA_GROUP_INFO, showGigaGroupButton && bottomChannelButtonsLayout.getVisibility() == View.VISIBLE, barAnimated);
 
         checkRaiseSensors();
@@ -35990,6 +36015,51 @@ public class ChatActivity extends BaseFragment implements
                 openUserProfile(from.user_id != 0 ? from.user_id : from.channel_id != 0 ? from.channel_id : from.chat_id);
                 break;
             }
+            case OPTION_NIMBO_DETAILS: {
+                final MessageObject detailsOf = selectedObject;
+                NimboHistory.getInstance(currentAccount).loadReadDate(detailsOf, readDate -> {
+                    if (getParentActivity() == null) {
+                        return;
+                    }
+                    final String details = nimboDetails(detailsOf) + (detailsOf.isOut() && readDate != 0
+                        ? "\n" + getString(R.string.NimboDetailsRead) + ": " + nimboDate(readDate) : "");
+                    showDialog(new AlertDialog.Builder(getParentActivity(), themeDelegate)
+                        .setTitle(getString(R.string.NimboDetails))
+                        .setMessage(details)
+                        .setPositiveButton(getString(R.string.Close), null)
+                        .setNegativeButton(getString(R.string.Copy), (dialog, which) -> {
+                            if (AndroidUtilities.addToClipboard(details)) {
+                                BulletinFactory.of(ChatActivity.this).createCopyBulletin(getString(R.string.TextCopied)).show();
+                            }
+                        })
+                        .create());
+                });
+                break;
+            }
+            case OPTION_NIMBO_EDITS: {
+                final MessageObject msg = selectedObjectGroup != null ? selectedObjectGroup.findPrimaryMessageObject() : selectedObject;
+                NimboHistory.getInstance(currentAccount).loadEdits(msg, edits -> {
+                    if (getParentActivity() == null) {
+                        return;
+                    }
+                    final SpannableStringBuilder text = new SpannableStringBuilder();
+                    for (Pair<Integer, String> edit : edits) {
+                        if (text.length() > 0) {
+                            text.append("\n\n");
+                        }
+                        final int start = text.length();
+                        text.append(LocaleController.formatDateTime(edit.first, true));
+                        text.setSpan(new TypefaceSpan(AndroidUtilities.bold()), start, text.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+                        text.append("\n").append(edit.second);
+                    }
+                    showDialog(new AlertDialog.Builder(getParentActivity(), themeDelegate)
+                        .setTitle(getString(R.string.NimboEdits))
+                        .setMessage(text)
+                        .setPositiveButton(getString(R.string.Close), null)
+                        .create());
+                });
+                break;
+            }
             case OPTION_FACT_CHECK: {
                 MessageObject msg = selectedObjectGroup != null ? selectedObjectGroup.findPrimaryMessageObject() : selectedObject;
                 FactCheckController.getInstance(currentAccount).openFactCheckEditor(getContext(), getResourceProvider(), msg, false);
@@ -38561,6 +38631,68 @@ public class ChatActivity extends BaseFragment implements
 
     private boolean hasSendingMessagesInBotForum;
 
+    private boolean isHiddenByFilter(MessageObject message) {
+        if (!NimboFilter.isActive()) {
+            return false;
+        }
+        final MessageObject.GroupedMessages group = getValidGroupedMessage(message);
+        if (group != null) {
+            for (MessageObject part : group.messages) {
+                if (NimboFilter.hides(part)) {
+                    return true;
+                }
+            }
+        }
+        return NimboFilter.hides(message);
+    }
+
+    private String nimboDetails(MessageObject message) {
+        final TLRPC.Message owner = message.messageOwner;
+        final StringBuilder text = new StringBuilder();
+        nimboDetail(text, R.string.NimboDetailsId, String.valueOf(message.getId()));
+        nimboDetail(text, R.string.NimboDetailsChat, String.valueOf(DialogObject.nimboId(currentAccount, message.getDialogId())));
+        if (owner.from_id != null) {
+            nimboDetail(text, R.string.NimboDetailsSender, String.valueOf(DialogObject.nimboId(currentAccount, DialogObject.getPeerDialogId(owner.from_id))));
+        }
+        nimboDetail(text, R.string.NimboDetailsSent, nimboDate(owner.date));
+        if (owner.edit_date != 0) {
+            nimboDetail(text, R.string.NimboDetailsEdited, nimboDate(owner.edit_date));
+        }
+        if (owner.fwd_from != null) {
+            nimboDetail(text, R.string.NimboDetailsOriginal, nimboDate(owner.fwd_from.date));
+            if (owner.fwd_from.from_id != null) {
+                nimboDetail(text, R.string.NimboDetailsOriginalSender, String.valueOf(DialogObject.nimboId(currentAccount, DialogObject.getPeerDialogId(owner.fwd_from.from_id))));
+            }
+        }
+        if (owner.views > 0) {
+            nimboDetail(text, R.string.NimboDetailsViews, String.valueOf(owner.views));
+        }
+        final TLRPC.Document document = message.getDocument();
+        if (document != null) {
+            final String name = FileLoader.getDocumentFileName(document);
+            if (!TextUtils.isEmpty(name)) {
+                nimboDetail(text, R.string.NimboDetailsFile, name);
+            }
+            nimboDetail(text, R.string.NimboDetailsType, document.mime_type);
+        }
+        if (message.getSize() > 0) {
+            nimboDetail(text, R.string.NimboDetailsSize, AndroidUtilities.formatFileSize(message.getSize()));
+        }
+        return text.toString();
+    }
+
+    private static void nimboDetail(StringBuilder text, int label, String value) {
+        if (text.length() > 0) {
+            text.append('\n');
+        }
+        text.append(getString(label)).append(": ").append(value);
+    }
+
+    private static String nimboDate(int date) {
+        final java.util.Date time = new java.util.Date(date * 1000L);
+        return LocaleController.getInstance().getFormatterYear().format(time) + " " + LocaleController.getInstance().getFormatterDayWithSeconds().format(time);
+    }
+
     public class ChatActivityAdapter extends RecyclerAnimationScrollHelper.AnimatableAdapter {
 
         private Context mContext;
@@ -39183,6 +39315,10 @@ public class ChatActivity extends BaseFragment implements
                         return ChatActivity.this.getSideMenuWidth();
                     }
                 };
+            } else if (viewType == VIEW_TYPE_NIMBO_HIDDEN) {
+                view = new View(mContext);
+                view.setLayoutParams(new RecyclerView.LayoutParams(RecyclerView.LayoutParams.MATCH_PARENT, 0));
+                return new RecyclerListView.Holder(view);
             } else if (viewType == 10) {
                 ChatMessageUnsupportedCell cell = new ChatMessageUnsupportedCell(mContext, themeDelegate);
                 cell.setDelegate(getChatMessageCellDelegate());
@@ -39194,6 +39330,9 @@ public class ChatActivity extends BaseFragment implements
 
         @Override
         public void onBindViewHolder(RecyclerView.ViewHolder holder, int position) {
+            if (holder.getItemViewType() == VIEW_TYPE_NIMBO_HIDDEN) {
+                return;
+            }
             if (position == botInfoRow || position == botInfoEmptyRow) {
                 BotHelpCell helpView = (BotHelpCell) holder.itemView;
                 if (UserObject.isReplyUser(currentUser)) {
@@ -39815,7 +39954,8 @@ public class ChatActivity extends BaseFragment implements
                 } else {
                     messages = ChatActivity.this.messages;
                 }
-                return messages.get(position - messagesStartRow).contentType;
+                final MessageObject message = messages.get(position - messagesStartRow);
+                return isHiddenByFilter(message) ? VIEW_TYPE_NIMBO_HIDDEN : message.contentType;
             } else if (position == botInfoRow) {
                 return 3;
             } else if (position == userInfoRow) {
@@ -45129,13 +45269,13 @@ public class ChatActivity extends BaseFragment implements
                     activeTheme = Theme.getActiveTheme();
                 } else {
                     SharedPreferences preferences = ApplicationLoader.applicationContext.getSharedPreferences("themeconfig", Activity.MODE_PRIVATE);
-                    String dayThemeName = preferences.getString("lastDayTheme", "Blue");
+                    String dayThemeName = preferences.getString("lastDayTheme", "NimboDawn");
                     if (Theme.getTheme(dayThemeName) == null || Theme.getTheme(dayThemeName).isDark()) {
-                        dayThemeName = "Blue";
+                        dayThemeName = "NimboDawn";
                     }
-                    String nightThemeName = preferences.getString("lastDarkTheme", "Dark Blue");
+                    String nightThemeName = preferences.getString("lastDarkTheme", "NimboNight");
                     if (Theme.getTheme(nightThemeName) == null || !Theme.getTheme(nightThemeName).isDark()) {
-                        nightThemeName = "Dark Blue";
+                        nightThemeName = "NimboNight";
                     }
                     activeTheme = isDark ? Theme.getTheme(nightThemeName) : Theme.getTheme(dayThemeName);
                 }
@@ -45204,13 +45344,13 @@ public class ChatActivity extends BaseFragment implements
                         activeTheme = Theme.getActiveTheme();
                     } else {
                         SharedPreferences preferences = ApplicationLoader.applicationContext.getSharedPreferences("themeconfig", Activity.MODE_PRIVATE);
-                        String dayThemeName = preferences.getString("lastDayTheme", "Blue");
+                        String dayThemeName = preferences.getString("lastDayTheme", "NimboDawn");
                         if (Theme.getTheme(dayThemeName) == null || Theme.getTheme(dayThemeName).isDark()) {
-                            dayThemeName = "Blue";
+                            dayThemeName = "NimboDawn";
                         }
-                        String nightThemeName = preferences.getString("lastDarkTheme", "Dark Blue");
+                        String nightThemeName = preferences.getString("lastDarkTheme", "NimboNight");
                         if (Theme.getTheme(nightThemeName) == null || !Theme.getTheme(nightThemeName).isDark()) {
-                            nightThemeName = "Dark Blue";
+                            nightThemeName = "NimboNight";
                         }
                         activeTheme = isDark ? Theme.getTheme(nightThemeName) : Theme.getTheme(dayThemeName);
                     }
@@ -46715,7 +46855,7 @@ public class ChatActivity extends BaseFragment implements
         }
 
         if (chatInfo != null) {
-            final boolean giftUpdate = (chatInfo.stargifts_available)
+            final boolean giftUpdate = (chatInfo.stargifts_available && !SharedSettings.nimboHideGifts.get())
                 != (bottomChannelButtonsLayout != null && bottomChannelButtonsLayout.isButtonVisible(ChatActivityChannelButtonsLayout.BUTTON_GIFT));
 
             final boolean suggestUpdate = (currentChat != null && currentChat.broadcast_messages_allowed && currentChat.linked_monoforum_id != 0)
@@ -47315,6 +47455,17 @@ public class ChatActivity extends BaseFragment implements
             deleteIconRes = R.drawable.msg_delete_auto;
         } else {
             deleteIconRes = R.drawable.msg_delete;
+        }
+
+        if (NimboHistory.getInstance(currentAccount).hasEdits(selectedObjectGroup != null ? selectedObjectGroup.findPrimaryMessageObject() : selectedObject)) {
+            items.add(getString(R.string.NimboEdits));
+            options.add(OPTION_NIMBO_EDITS);
+            icons.add(R.drawable.msg_recent);
+        }
+        if (selectedObject.getId() > 0 && !selectedObject.isSponsored()) {
+            items.add(getString(R.string.NimboDetails));
+            options.add(OPTION_NIMBO_DETAILS);
+            icons.add(R.drawable.msg_info);
         }
 
         if (type == -1) {

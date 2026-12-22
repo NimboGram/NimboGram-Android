@@ -140,6 +140,11 @@
         <item name="android:windowExitAnimation">@anim/no_animation</item>
     </style>
 
+    <style name="NimboDrawerAnimation">
+        <item name="android:windowEnterAnimation">@anim/nimbo_drawer_in</item>
+        <item name="android:windowExitAnimation">@anim/nimbo_drawer_out</item>
+    </style>
+
     <style name="TransparentDialog" parent="@android:style/Theme.Dialog">
         <item name="android:windowBackground">@android:color/transparent</item>
         <item name="android:background">@null</item>

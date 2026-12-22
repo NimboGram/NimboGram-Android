@@ -262,6 +262,8 @@ public class MessageObject {
     public boolean useCustomPhoto;
     public StringBuilder botButtonsLayout;
     public boolean isRestrictedMessage;
+    public Object nimboFilterRules;
+    public boolean nimboFiltered;
     public long loadedFileSize;
     public boolean forceExpired;
     public long actionDeleteGroupEventId = -1;

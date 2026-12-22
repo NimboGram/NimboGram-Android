@@ -94,6 +94,7 @@ import androidx.core.view.WindowInsetsCompat;
 import androidx.recyclerview.widget.ItemTouchHelper;
 import androidx.recyclerview.widget.LinearLayoutManager;
 import org.telegram.ui.recyclerview.LinearSmoothScrollerCustom;
+import org.telegram.utils.settings.SharedSettings;
 import androidx.recyclerview.widget.RecyclerView;
 import androidx.viewpager.widget.ViewPager;
 
@@ -504,6 +505,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
     private ViewPage[] viewPages;
     private ActionBarMenuItem passcodeItem;
     private ActionBarMenuItem downloadsItem;
+    private ActionBarMenuItem nimboUpdateItem;
     private DownloadProgressIcon downloadProgressIcon;
     private boolean downloadsItemVisible;
     public ActionBarMenuItem searchItem;
@@ -567,6 +569,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
     private boolean updatePullAfterScroll;
 
     private BackDrawable backDrawable;
+    private MenuDrawable nimboMenuDrawable;
 
     private final Paint actionBarDefaultPaint = new Paint();
 
@@ -995,6 +998,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
                     DialogsActivity.this.setScrollY(-getMaxScrollYOffset());
                 }
             }
+            updateNimboSky();
             final int actionBarHeight = getActionBarFullHeight();
             final int top;
             if (inPreviewMode) {
@@ -2834,6 +2838,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
                 .add(NotificationCenter.currentUserPremiumStatusChanged);
 
             observersGroup.addGlobal(NotificationCenter.didSetPasscode);
+            observersGroup.addGlobal(NotificationCenter.appUpdateAvailable);
         }
         observersGroup
             .add(NotificationCenter.messagesDeleted)
@@ -3008,9 +3013,68 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
         return !(dialog instanceof BotWebViewSheet) && super.dismissDialogOnPause(dialog);
     }
 
+    private NimboSky nimboSky;
+    private int nimboSkyText;
+
+    /** The sky lies in the header under the title and goes away for search and selection of chats. */
+    private void updateNimboSky() {
+        if (nimboSky == null) {
+            return;
+        }
+        final boolean shown = NimboSky.skyShown();
+        final float alpha = shown ? Utilities.clamp((1f - Math.abs(searchAnimationProgress)) * (1f - progressToActionMode), 1f, 0f) : 0f;
+        if (nimboSky.getAlpha() != alpha) {
+            nimboSky.setAlpha(alpha);
+            nimboSky.setVisibility(alpha > 0 ? View.VISIBLE : View.INVISIBLE);
+        }
+        final int text = alpha > 0.5f ? NimboSky.textColor() : 0;
+        if (nimboSkyText != text) {
+            nimboSkyText = text;
+            AndroidUtilities.runOnUIThread(this::applyNimboSkyText);
+        }
+    }
+
+    private void applyNimboSkyText() {
+        if (actionBar == null || nimboSky == null) {
+            return;
+        }
+        final int logo = nimboSkyText != 0 ? nimboSkyText : getThemedColor(Theme.key_telegram_color_dialogsLogo);
+        actionBar.setTitleColor(logo);
+        if (logoDrawable != null) {
+            logoDrawable.setColorFilter(lastLogoDrawableColor = logo, PorterDuff.Mode.MULTIPLY);
+        }
+        if (whiteActionBar) {
+            updateSearchActionBarItemsColors();
+        } else {
+            actionBar.setItemsColor(nimboSkyText != 0 ? nimboSkyText : getThemedColor(Theme.key_actionBarDefaultIcon), false);
+        }
+        if (getParentActivity() != null && !isPaused) {
+            AndroidUtilities.setLightStatusBar(getParentActivity().getWindow(), isLightStatusBar());
+        }
+        actionBar.invalidate();
+    }
+
     @Override
     public ActionBar createActionBar(Context context) {
+        nimboSky = null;
+        nimboSkyText = 0;
         ActionBar actionBar = new ActionBar(context, resourceProvider) {
+
+            @Override
+            protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
+                super.onMeasure(widthMeasureSpec, heightMeasureSpec);
+                if (nimboSky != null) {
+                    nimboSky.measure(MeasureSpec.makeMeasureSpec(getMeasuredWidth(), MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(getMeasuredHeight(), MeasureSpec.EXACTLY));
+                }
+            }
+
+            @Override
+            protected void onLayout(boolean changed, int left, int top, int right, int bottom) {
+                super.onLayout(changed, left, top, right, bottom);
+                if (nimboSky != null) {
+                    nimboSky.layout(0, 0, right - left, bottom - top);
+                }
+            }
 
             @Override
             public void setTranslationY(float translationY) {
@@ -3199,6 +3263,11 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
             downloadsItem.addView(downloadProgressIcon = new DownloadProgressIcon(currentAccount, context));
             downloadsItem.setContentDescription(getString(R.string.DownloadsTabs));
             downloadsItem.setVisibility(View.GONE);
+
+            // NimboGram: shown while a newer version waits in the NimboGram channel
+            nimboUpdateItem = menu.addItem(13, R.drawable.msg_download);
+            nimboUpdateItem.setContentDescription(getString(R.string.NimboUpdateAvailable));
+            nimboUpdateItem.setVisibility(SharedConfig.isAppUpdateAvailable() ? View.VISIBLE : View.GONE);
 
             updateProxyButton(false, false);
         }
@@ -3424,6 +3493,9 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
         } else {
             if (searchString != null || folderId != 0 || communityId != 0) {
                 actionBar.setBackButtonDrawable(backDrawable = new BackDrawable(false));
+            } else {
+                // Three stripes that open NimboDrawer, the side menu Telegram 13 removed.
+                actionBar.setBackButtonDrawable(nimboMenuDrawable = new MenuDrawable());
             }
             if (folderId != 0) {
                 actionBar.setTitle(getString(R.string.ArchivedChats));
@@ -3450,6 +3522,9 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
             }
             if (folderId == 0) {
                 actionBar.setSupportsHolidayImage(true);
+            }
+            if (folderId == 0 && communityId == 0) {
+                actionBar.addView(nimboSky = new NimboSky(context), 0);
             }
         }
         //if (!onlySelect || initialDialogsType == DIALOGS_TYPE_FORWARD) {
@@ -3835,6 +3910,8 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
                         }
                     } else if (onlySelect || folderId != 0 || communityId != 0) {
                         finishFragment();
+                    } else if (nimboMenuDrawable != null) {
+                        NimboDrawer.show(DialogsActivity.this);
                     }
                 } else if (id == 1) {
                     if (getParentActivity() == null) {
@@ -3847,6 +3924,10 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
                     ((LaunchActivity) getParentActivity()).showPasscodeActivity(false, true, position[0] + passcodeItem.getMeasuredWidth() / 2, position[1] + passcodeItem.getMeasuredHeight() / 2, () -> passcodeItem.setAlpha(1.0f), () -> passcodeItem.setAlpha(0.0f));
                     getNotificationsController().showNotifications();
                     checkUi_itemPasscodeVisibility();
+                } else if (id == 13) {
+                    if (getParentActivity() != null && SharedConfig.isAppUpdateAvailable()) {
+                        ApplicationLoader.applicationLoaderInstance.showUpdateAppPopup(getParentActivity(), SharedConfig.pendingAppUpdate, currentAccount);
+                    }
                 } else if (id == 3) {
                     showSearch(true, true, true);
                     fragmentSearchFieldWatcher.toggleSearch(true);
@@ -5759,7 +5840,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
 
     public boolean isPremiumChristmasHintVisible() {
         if (!MessagesController.getInstance(currentAccount).premiumFeaturesBlocked() && folderId == 0 && communityId == 0) {
-            return MessagesController.getInstance(currentAccount).pendingSuggestions.contains("PREMIUM_CHRISTMAS");
+            return !MessagesController.getInstance(currentAccount).premiumPurchaseBlocked() && MessagesController.getInstance(currentAccount).pendingSuggestions.contains("PREMIUM_CHRISTMAS");
         }
         return false;
     }
@@ -7010,6 +7091,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
     @Override
     public void onResume() {
         super.onResume();
+        org.telegram.messenger.NimboPlus.check(currentAccount, false, null);
         listViewTick();
         if (dialogStoriesCell != null) {
             dialogStoriesCell.onResume();
@@ -7741,7 +7823,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
 
     private void updateSearchActionBarItemsColors() {
         if (whiteActionBar && actionBar != null) {
-            int color1 = (folderId != 0 || communityId != 0) ? getThemedColor(Theme.key_actionBarDefaultArchivedIcon) : getThemedColor(Theme.key_actionBarDefaultIcon);
+            int color1 = nimboSkyText != 0 ? nimboSkyText : (folderId != 0 || communityId != 0) ? getThemedColor(Theme.key_actionBarDefaultArchivedIcon) : getThemedColor(Theme.key_actionBarDefaultIcon);
             actionBar.setItemsColor(ColorUtils.blendARGB(color1, getThemedColor(Theme.key_actionBarActionModeDefaultIcon), searchAnimationProgress), false);
             actionBar.setItemsColor(ColorUtils.blendARGB(getThemedColor(Theme.key_actionBarActionModeDefaultIcon), getThemedColor(Theme.key_actionBarActionModeDefaultIcon), searchAnimationProgress), true);
 
@@ -8301,7 +8383,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
 
         if (!actionBar.isActionModeShowed() && !AndroidUtilities.isTablet() && !onlySelect && view instanceof DialogCell && !getMessagesController().isForum(((DialogCell) view).getDialogId()) && !rightSlidingDialogContainer.hasFragment()) {
             DialogCell cell = (DialogCell) view;
-            if (cell.isPointInsideAvatar(x, y)) {
+            if (SharedSettings.nimboChatPreview.get() && cell.isPointInsideAvatar(x, y)) {
                 return showChatPreview(cell);
             }
         }
@@ -8867,7 +8949,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
             floatingButton3.setButtonVisible(isVisible, animated);
         }
         if (floatingButtonStories != null) {
-            floatingButtonStories.setButtonVisible(isVisible, animated);
+            floatingButtonStories.setButtonVisible(isVisible && !SharedSettings.nimboHideStories.get(), animated);
         }
     }
 
@@ -8896,6 +8978,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
                 storyHint.show();
             }
             this.storiesEnabled = storiesEnabled;
+            updateFloatingButtonVisibility(true);
         }
 
         if (floatingButton3 == null) {
@@ -9036,6 +9119,12 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
         selectedDialogs.clear();
         if (backDrawable != null) {
             backDrawable.setRotation(0, true);
+        }
+        if (nimboMenuDrawable != null) {
+            if (actionBar.getBackButton() != null && !(actionBar.getBackButton().getDrawable() instanceof MenuDrawable)) {
+                actionBar.setBackButtonDrawable(nimboMenuDrawable);
+            }
+            nimboMenuDrawable.setRotation(0, true);
         }
         if (filterTabsView != null) {
             filterTabsView.animateColorsTo(Theme.key_actionBarTabLine, Theme.key_actionBarTabActiveText, Theme.key_actionBarTabUnactiveText, Theme.key_actionBarTabSelector, Theme.key_windowBackgroundWhite);
@@ -10268,6 +10357,9 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
             if (backDrawable != null) {
                 backDrawable.setRotation(1, true);
             }
+            if (nimboMenuDrawable != null) {
+                nimboMenuDrawable.setRotation(1, true);
+            }
         }
         updateCounters(false);
         selectedDialogsCountTextView.setNumber(selectedDialogs.size(), updateAnimated);
@@ -10678,6 +10770,10 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
     @SuppressWarnings("unchecked")
     @Override
     public void didReceivedNotification(int id, int account, Object... args) {
+        if (id == NotificationCenter.appUpdateAvailable) {
+            if (nimboUpdateItem != null) nimboUpdateItem.setVisibility(SharedConfig.isAppUpdateAvailable() ? View.VISIBLE : View.GONE);
+            return;
+        }
         if (id == NotificationCenter.dialogsNeedReload) {
             if (viewPages == null || dialogsListFrozen) {
                 return;
@@ -12625,6 +12721,9 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
         if (!searching && rightSlidingDialogContainer != null && rightSlidingDialogContainer.getFragment() != null) {
             return rightSlidingDialogContainer.getFragment().isLightStatusBar();
         }
+        if (nimboSkyText != 0) {
+            return ColorUtils.calculateLuminance(nimboSkyText) < 0.5f;
+        }
         int color = getThemedColor(Theme.key_windowBackgroundWhite);
         return ColorUtils.calculateLuminance(color) > 0.7f;
     }
@@ -12675,9 +12774,10 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
         if (StoryRecorder.isVisible() || (getLastStoryViewer() != null && getLastStoryViewer().isFullyVisible())) {
             animated = false;
         }
-        boolean onlySelfStories = !isArchive() && getStoriesController().hasOnlySelfStories();
+        final boolean hideStories = SharedSettings.nimboHideStories.get();
+        boolean onlySelfStories = !hideStories && !isArchive() && getStoriesController().hasOnlySelfStories();
         boolean newVisibility;
-        if (communityId != 0) {
+        if (communityId != 0 || hideStories) {
             newVisibility = false;
         } else if (isArchive()) {
             newVisibility = !getStoriesController().getHiddenList().isEmpty();
@@ -13593,6 +13693,12 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
             return;
         }
 
+        final boolean ghost = SharedSettings.nimboGhost.get();
+        io.add(R.drawable.nimbo_ghost, getString(ghost ? R.string.NimboGhostTurnOff : R.string.NimboGhostTurnOn), () -> {
+            SharedSettings.nimboGhost.set(!ghost);
+            BulletinFactory.of(this).createSimpleBulletin(R.raw.contact_check, getString(ghost ? R.string.NimboGhostIsOff : R.string.NimboGhostIsOn)).show();
+        });
+
         final boolean isCurrentThemeDark;
         if (resourceProvider != null) {
             isCurrentThemeDark = resourceProvider.isDark();
@@ -13606,20 +13712,20 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
             }
             switchingTheme = true;
             SharedPreferences preferences = ApplicationLoader.applicationContext.getSharedPreferences("themeconfig", Activity.MODE_PRIVATE);
-            String dayThemeName = preferences.getString("lastDayTheme", "Blue");
+            String dayThemeName = preferences.getString("lastDayTheme", "NimboDawn");
             if (Theme.getTheme(dayThemeName) == null || Theme.getTheme(dayThemeName).isDark()) {
-                dayThemeName = "Blue";
+                dayThemeName = "NimboDawn";
             }
-            String nightThemeName = preferences.getString("lastDarkTheme", "Dark Blue");
+            String nightThemeName = preferences.getString("lastDarkTheme", "NimboNight");
             if (Theme.getTheme(nightThemeName) == null || !Theme.getTheme(nightThemeName).isDark()) {
-                nightThemeName = "Dark Blue";
+                nightThemeName = "NimboNight";
             }
             Theme.ThemeInfo themeInfo = Theme.getActiveTheme();
             if (dayThemeName.equals(nightThemeName)) {
-                if (themeInfo.isDark() || dayThemeName.equals("Dark Blue") || dayThemeName.equals("Night")) {
-                    dayThemeName = "Blue";
+                if (themeInfo.isDark() || dayThemeName.equals("Dark Blue") || dayThemeName.equals("Night") || dayThemeName.equals("NimboNight")) {
+                    dayThemeName = "NimboDawn";
                 } else {
-                    nightThemeName = "Dark Blue";
+                    nightThemeName = "NimboNight";
                 }
             }
 
@@ -14366,6 +14472,8 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
         try {
             super.onThemeColorsChanged();
             actionBarDefaultPaint.setColor(getThemedColor(Theme.key_windowBackgroundWhite));
+            // the theme has just put its own title color over the sky
+            AndroidUtilities.runOnUIThread(this::applyNimboSkyText);
             cellDelegateThemeColors();
             updateExtraThemeColors();
         } catch (Exception e) {
@@ -14546,7 +14654,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
                         dialogStoriesCell.updateColors();
                     }
                     if (logoDrawable != null) {
-                        final int logoColor = getThemedColor(Theme.key_telegram_color_dialogsLogo);
+                        final int logoColor = nimboSkyText != 0 ? nimboSkyText : getThemedColor(Theme.key_telegram_color_dialogsLogo);
                         if (logoColor != lastLogoDrawableColor) {
                             lastLogoDrawableColor = logoColor;
                             logoDrawable.setColorFilter(logoColor, PorterDuff.Mode.MULTIPLY);

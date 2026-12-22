@@ -78,6 +78,7 @@ import org.telegram.messenger.LocaleController;
 import org.telegram.messenger.MediaDataController;
 import org.telegram.messenger.MessageObject;
 import org.telegram.messenger.MessagesController;
+import org.telegram.messenger.NimboFilter;
 import org.telegram.messenger.MessagesStorage;
 import org.telegram.messenger.NotificationCenter;
 import org.telegram.messenger.R;
@@ -2726,6 +2727,9 @@ public class DialogCell extends BaseCell implements StoriesListPlaceProvider.Ava
             }
         }
 
+        if (draftMessage == null && !isForumCell() && NimboFilter.hides(message)) {
+            messageString = getString(R.string.NimboFilteredPreview);
+        }
         if (checkMessage) {
             if (messageString == null) {
                 messageString = "";
@@ -5185,10 +5189,16 @@ public class DialogCell extends BaseCell implements StoriesListPlaceProvider.Ava
                 canvas.restore();
                 canvas.restore();
             }
+            if (rightFragmentOpenedProgress < 1f && !(checkBox != null && checkBox.isChecked())) {
+                org.telegram.ui.NimboSky.drawChatHalo(this, canvas, storyParams.originalAvatarRect, currentAccount, currentDialogId, message,
+                    user != null && !MessagesController.isSupportUser(user) && !user.bot && isOnline(), printingStringType >= 0, resourcesProvider);
+            }
             if (user != null && !MessagesController.isSupportUser(user) && !user.bot) {
                 boolean isOnline = isOnline();
                 wasDrawnOnline = isOnline;
-                if (isOnline || onlineProgress != 0) {
+                if (org.telegram.ui.NimboSky.haloShown()) {
+                    onlineProgress = isOnline ? 1f : 0f;
+                } else if (isOnline || onlineProgress != 0) {
                     int top = (int) (storyParams.originalAvatarRect.bottom - dp(useForceThreeLines || SharedConfig.useThreeLinesLayout ? 6 : 8));
                     int left;
                     if (LocaleController.isRTL) {

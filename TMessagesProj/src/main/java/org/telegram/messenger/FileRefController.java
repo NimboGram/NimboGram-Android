@@ -649,16 +649,8 @@ public class FileRefController extends BaseController {
                 }
                 favStickersWaiter.add(new Waiter(locationKey, parentKey));
             } else if ("update".equals(string)) {
-                TLRPC.TL_help_getAppUpdate req = new TLRPC.TL_help_getAppUpdate();
-                try {
-                    req.source = ApplicationLoader.applicationContext.getPackageManager().getInstallerPackageName(ApplicationLoader.applicationContext.getPackageName());
-                } catch (Exception ignore) {
-
-                }
-                if (req.source == null) {
-                    req.source = "";
-                }
-                getConnectionsManager().sendRequest(req, (response, error) -> onRequestComplete(locationKey, parentKey, response, error, true, false));
+                // NimboGram: the update file is a post in the NimboGram channel, not Telegram's
+                NimboUpdate.requestPosts(currentAccount, (response, error) -> onRequestComplete(locationKey, parentKey, response, error, true, false));
             } else if ("speech_model".equals(string)) {
                 // [DICTATION] a speech model (or the VAD) from messages.getTranscriptionModels: the list again, fresh references
                 TLRPC.TL_messages_getTranscriptionModels req = new TLRPC.TL_messages_getTranscriptionModels();

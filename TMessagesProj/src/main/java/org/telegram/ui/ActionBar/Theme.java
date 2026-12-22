@@ -1241,7 +1241,11 @@ public class Theme {
         }
 
         public String getName() {
-            if ("Blue".equals(name)) {
+            if ("NimboDawn".equals(name)) {
+                return getString(R.string.NimboThemeDawn);
+            } else if ("NimboNight".equals(name)) {
+                return getString(R.string.NimboThemeNight);
+            } else if ("Blue".equals(name)) {
                 return getString(R.string.ThemeClassic);
             } else if ("Dark Blue".equals(name)) {
                 return getString(R.string.ThemeDark);
@@ -1367,9 +1371,9 @@ public class Theme {
             if (isDark != UNKNOWN) {
                 return isDark == DARK;
             }
-            if ("Dark Blue".equals(name) || "Night".equals(name)) {
+            if ("Dark Blue".equals(name) || "Night".equals(name) || "NimboNight".equals(name)) {
                 isDark = DARK;
-            } else if ("Blue".equals(name) || "Arctic Blue".equals(name) || "Day".equals(name)) {
+            } else if ("Blue".equals(name) || "Arctic Blue".equals(name) || "Day".equals(name) || "NimboDawn".equals(name)) {
                 isDark = LIGHT;
             }
             if (isDark == UNKNOWN) {
@@ -1973,6 +1977,7 @@ public class Theme {
     private static ThemeInfo currentNightTheme;
     private static ThemeInfo currentDayTheme;
     private static ThemeInfo defaultTheme;
+    private static ThemeInfo brandDayTheme;
     private static ThemeInfo previousTheme;
     private static boolean changingWallpaper;
     private static boolean hasPreviousTheme;
@@ -3811,6 +3816,53 @@ public class Theme {
         themes.add(themeInfo);
         themesDict.put("Night", themeInfo);
 
+        // NimboGram's own pair, the default look. Colours come from Android/design/nimbo-themes.py.
+        themeInfo = new ThemeInfo();
+        themeInfo.name = "NimboDawn";
+        themeInfo.assetName = "nimbo_dawn.attheme";
+        themeInfo.previewBackgroundColor = 0xffffd9b8;
+        themeInfo.previewInColor = 0xffffffff;
+        themeInfo.previewOutColor = 0xffffb08a;
+        themeInfo.sortIndex = -1;
+        themeInfo.setAccentColorOptions(
+                new int[]    { 0xffe76b02 },
+                new int[]    { 0xffffdcc6 },
+                new int[]    { 0xffffeec2 },
+                new int[]    { 0xffffd0b0 },
+                new int[]    { 0xffffefb0 },
+                new int[]    { 0xffffc3a0 },
+                new int[]    { 0xffffe3bd },
+                new int[]    { 0 },
+                new String[] { "fqv01SQemVIBAAAApND8LDRUhRU" },
+                new int[]    { 0 },
+                new int[]    { 35 }
+                );
+        themes.add(currentDayTheme = brandDayTheme = themeInfo);
+        themesDict.put("NimboDawn", themeInfo);
+
+        themeInfo = new ThemeInfo();
+        themeInfo.name = "NimboNight";
+        themeInfo.assetName = "nimbo_night.attheme";
+        themeInfo.previewBackgroundColor = 0xff14101f;
+        themeInfo.previewInColor = 0xff2e1f2c;
+        themeInfo.previewOutColor = 0xffff8a3d;
+        themeInfo.sortIndex = 0;
+        themeInfo.setAccentColorOptions(
+                new int[]    { 0xffe36e02 },
+                new int[]    { 0xff5e5270 },
+                new int[]    { 0xff7a4f5e },
+                new int[]    { 0xff14101f },
+                new int[]    { 0xff2e1f2c },
+                new int[]    { 0xff1c1629 },
+                new int[]    { 0xff241a2b },
+                new int[]    { 0 },
+                new String[] { "fqv01SQemVIBAAAApND8LDRUhRU" },
+                new int[]    { 0 },
+                new int[]    { 40 }
+                );
+        themes.add(themeInfo);
+        themesDict.put("NimboNight", currentNightTheme = themeInfo);
+
         String themesString = themeConfig.getString("themes2", null);
 
         int remoteVersion = themeConfig.getInt("remote_version", 0);
@@ -4076,7 +4128,7 @@ public class Theme {
             throw new RuntimeException(e);
         }
         if (applyingTheme == null) {
-            applyingTheme = defaultTheme;
+            applyingTheme = brandDayTheme;
         } else {
             currentDayTheme = applyingTheme;
         }
@@ -6224,7 +6276,7 @@ public class Theme {
     }
 
     public static ThemeInfo getCurrentTheme() {
-        return currentDayTheme != null ? currentDayTheme : defaultTheme;
+        return currentDayTheme != null ? currentDayTheme : brandDayTheme;
     }
 
     public static ThemeInfo getCurrentNightTheme() {
@@ -6458,7 +6510,7 @@ public class Theme {
         } else {
             ThemeInfo dayTheme = currentDayTheme;
             if (dayTheme != null && dayTheme.isDark() && selectedAutoNightType != AUTO_NIGHT_TYPE_NONE && defaultTheme != null) {
-                dayTheme = defaultTheme;
+                dayTheme = brandDayTheme;
             }
             if (currentTheme != dayTheme && (currentTheme == null || dayTheme != null && currentTheme.isDark() != dayTheme.isDark())) {
                 isInNigthMode = false;
@@ -6476,7 +6528,7 @@ public class Theme {
         }
         boolean currentThemeDeleted = false;
         if (currentTheme == themeInfo) {
-            applyTheme(defaultTheme, true, false, false);
+            applyTheme(brandDayTheme, true, false, false);
             currentThemeDeleted = true;
         }
         if (themeInfo == currentNightTheme) {
@@ -6847,7 +6899,7 @@ public class Theme {
                         file.delete();
                         boolean isNightTheme = false;
                         if (currentDayTheme == info) {
-                            currentDayTheme = defaultTheme;
+                            currentDayTheme = brandDayTheme;
                         } else if (currentNightTheme == info) {
                             currentNightTheme = themesDict.get("Dark Blue");
                             isNightTheme = true;
@@ -6891,7 +6943,7 @@ public class Theme {
     }
 
     public static TLRPC.BaseTheme getBaseThemeByKey(String key) {
-        if ("Blue".equals(key)) {
+        if ("Blue".equals(key) || "NimboDawn".equals(key)) {
             return new TLRPC.TL_baseThemeClassic();
         } else if ("Day".equals(key)) {
             return new TLRPC.TL_baseThemeDay();
@@ -6899,7 +6951,7 @@ public class Theme {
             return new TLRPC.TL_baseThemeTinted();
         } else if ("Arctic Blue".equals(key)) {
             return new TLRPC.TL_baseThemeArctic();
-        } else if ("Night".equals(key)) {
+        } else if ("Night".equals(key) || "NimboNight".equals(key)) {
             return new TLRPC.TL_baseThemeNight();
         }
         return null;
@@ -9786,6 +9838,9 @@ public class Theme {
 
     public static boolean isHome(ThemeAccent accent) {
         if (accent.parentTheme != null) {
+            if (accent.parentTheme.getKey().startsWith("Nimbo") && accent.id == 0 && accent.parentTheme.assetName != null) {
+                return true;
+            }
             if (accent.parentTheme.getKey().equals("Blue") && accent.id == 99) {
                 return true;
             }

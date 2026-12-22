@@ -132,6 +132,8 @@ import org.telegram.messenger.MediaController;
 import org.telegram.messenger.MediaDataController;
 import org.telegram.messenger.MessageObject;
 import org.telegram.messenger.MessagesController;
+import org.telegram.messenger.NimboHistory;
+import org.telegram.utils.settings.SharedSettings;
 import org.telegram.messenger.NotificationCenter;
 import org.telegram.messenger.R;
 import org.telegram.messenger.RichMessageLayout;
@@ -1672,6 +1674,9 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
     public int timeX;
     public int signWidth;
     CharSequence currentTimeString;
+    private static final char NIMBO_DELETED = '\uFFFC';
+    private float nimboAlpha = 1f, viewAlpha = 1f;
+
     boolean drawTime = true;
     boolean forceNotDrawTime;
     private Paint drillHolePaint;
@@ -15729,6 +15734,12 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
         if (currentMessageObject.messageOwner.video_processing_pending) {
             timeString = formatString(R.string.ScheduledTimeApprox, timeString);
         }
+        final boolean nimboDeleted = NimboHistory.getInstance(currentAccount).isDeleted(messageObject);
+        if (nimboDeleted) {
+            timeString = NIMBO_DELETED + " " + timeString;
+        }
+        nimboAlpha = nimboDeleted && SharedSettings.nimboDeletedTranslucent.get() ? 0.6f : 1f;
+        setAlpha(viewAlpha);
         if (signString != null) {
             if (messageObject.messageOwner.via_business_bot_id != 0) {
                 currentTimeString = timeString + ", ";
@@ -15770,6 +15781,19 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
             }
         }
         timeTextWidth = timeWidth = (int) Math.ceil(Theme.chat_timePaint.measureText(currentTimeString, 0, currentTimeString == null ? 0 : currentTimeString.length()));
+        final int deletedMark = currentTimeString == null ? -1 : TextUtils.indexOf(currentTimeString, NIMBO_DELETED);
+        if (deletedMark >= 0) {
+            final ColoredImageSpan trash = new ColoredImageSpan(R.drawable.msg_delete_filled);
+            trash.setSize((int) (Theme.chat_timePaint.getTextSize() * 1.2f));
+            if (SharedSettings.nimboDeletedColor.get() != 0) {
+                trash.setOverrideColor(SharedSettings.nimboDeletedColor.get());
+            }
+            final SpannableStringBuilder withTrash = new SpannableStringBuilder(currentTimeString);
+            withTrash.setSpan(trash, deletedMark, deletedMark + 1, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+            currentTimeString = withTrash;
+            // measureText() does not see spans: replace the mark's own width with the icon's.
+            timeTextWidth = timeWidth = timeWidth + (int) Math.ceil(trash.getSize(Theme.chat_timePaint, null, 0, 0, null) - Theme.chat_timePaint.measureText(String.valueOf(NIMBO_DELETED)));
+        }
         if (currentMessageObject.scheduled && currentMessageObject.messageOwner.date == 0x7FFFFFFE || currentMessageObject.notime) {
             timeWidth -= dp(8);
         }
@@ -24034,8 +24058,14 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
         return super.getAlpha();
     }
 
+    /**
+     * Kept deleted messages are drawn see-through (nimboAlpha). shortcut: an alpha animation of the list that bypasses
+     * setAlpha() shows the message opaque until it is bound again; draw with a layer if that is noticeable.
+     */
     @Override
     public void setAlpha(float alpha) {
+        viewAlpha = alpha;
+        alpha *= nimboAlpha;
         if ((alpha == 1f) != (getAlpha() == 1)) {
             invalidate();
         }
