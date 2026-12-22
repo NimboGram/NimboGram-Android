@@ -254,10 +254,6 @@ android {
         }
     }
 
-    // The private part of NimboGram Plus is kept outside of the repository.
-    def nimboPlus = rootProject.file('../../NimboPlus/client-code/android')
-    sourceSets.main.java.srcDir(nimboPlus.exists() ? nimboPlus : 'src/nimboplus/java')
-
     namespace 'org.telegram.messenger'
 }
 
