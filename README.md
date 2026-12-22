@@ -41,6 +41,16 @@ NimboGram: неофициальный клиент Telegram на основе о
 
 Вход в аккаунт и настройки сохраняются. Подписываться на канал для обновлений не обязательно, но новости выходят там: [@nimbogram](https://t.me/nimbogram).
 
+### Поддержать проект
+
+Донат добровольный, все функции работают и без него. USDT в сети **TRC20** (Tron):
+
+```
+TJygA9YY5XzWfy514FAmqQRtMUbPWFxjbS
+```
+
+Отправляй только в сети TRC20: перевод через другую сеть может потеряться.
+
 ## English
 
 NimboGram is an unofficial Telegram client based on open source code. It is not affiliated with Telegram. This is a test version, so expect bugs.
@@ -79,6 +89,16 @@ Download the latest APK from [Releases](https://github.com/NimboGram/NimboGram-A
 3. Tap it, wait for the download and confirm the installation.
 
 Your login and settings stay in place. You do not have to join the channel to get updates, but news is posted there: [@nimbogram](https://t.me/nimbogram).
+
+### Support the project
+
+Donations are voluntary, every feature works without them. USDT on the **TRC20** network (Tron):
+
+```
+TJygA9YY5XzWfy514FAmqQRtMUbPWFxjbS
+```
+
+Send over TRC20 only: a transfer through another network may be lost.
 
 ## License
 
